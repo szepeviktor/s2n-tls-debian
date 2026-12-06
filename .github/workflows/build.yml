@@ -68,7 +68,7 @@ jobs:
           mkdir -p build/artifacts
           lintian --fail-on error,warning --allow-root ./*.changes 2>&1 | tee build/artifacts/lintian.log
           cp ./*.deb ./*.buildinfo ./*.changes build/artifacts/
-          sha256sum build/artifacts/*.deb > build/artifacts/SHA256SUMS
+          (cd build/artifacts && sha256sum ./*.deb > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
         with:
