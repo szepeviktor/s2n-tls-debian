@@ -30,3 +30,14 @@ Description: development files for the s2n TLS implementation
  .
  This package contains the headers and CMake configuration for building
  applications with s2n-tls.
+
+Package: s2n-tls-tools
+Section: net
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: command-line testing tools for the s2n TLS implementation
+ This package provides s2nc, a TLS client, and s2nd, a TLS server, for
+ testing TLS connections with s2n-tls.
+ .
+ These upstream example utilities are intended for testing, not production.
+ They include a static copy of s2n-tls and use the system cryptography library.

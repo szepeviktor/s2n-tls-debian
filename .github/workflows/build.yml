@@ -32,7 +32,8 @@ jobs:
           source upstream.env
           echo "version=$UPSTREAM_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
-          test "$(dpkg-parsechangelog -S Version)" = "$UPSTREAM_VERSION-1"
+          PACKAGE_VERSION=$(dpkg-parsechangelog -S Version)
+          test "${PACKAGE_VERSION%-*}" = "$UPSTREAM_VERSION"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             test "$GITHUB_REF_NAME" = "v$(dpkg-parsechangelog -S Version)"
           fi
@@ -60,6 +61,17 @@ jobs:
           chmod +x upstream/debian/rules
           cd upstream
           dpkg-buildpackage --build=binary --no-sign
+
+      - name: Check installed CLI tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get install -y ./s2n-tls-tools_*_amd64.deb
+          # Upstream help may exit nonzero; require its usage text instead.
+          s2nc --help > build/s2nc-help.log 2>&1 || true
+          s2nd --help > build/s2nd-help.log 2>&1 || true
+          grep -q 'usage: s2nc' build/s2nc-help.log
+          grep -q 'usage: s2nd' build/s2nd-help.log
 
       - name: Require lintian to pass
         shell: bash

@@ -11,5 +11,21 @@ override_dh_auto_configure:
 override_dh_auto_test:
 	# Upstream unit tests run in a separate CI build; enabling them exports private symbols.
 
+override_dh_auto_build:
+	dh_auto_build
+	# Upstream defines the CLI targets only inside BUILD_TESTING. Link them
+	# statically to avoid exporting private symbols from the runtime library.
+	cmake -S . -B debian/tools-build -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	cmake --build debian/tools-build --target s2nc s2nd --parallel 2
+
+override_dh_auto_install:
+	dh_auto_install
+	install -D debian/tools-build/bin/s2nc debian/tmp/usr/bin/s2nc
+	install -D debian/tools-build/bin/s2nd debian/tmp/usr/bin/s2nd
+
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -rf debian/tools-build
+
 override_dh_makeshlibs:
 	dh_makeshlibs -V

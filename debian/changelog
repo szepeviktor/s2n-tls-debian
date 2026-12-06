@@ -1,3 +1,9 @@
+s2n-tls (1.7.15-2) trixie; urgency=medium
+
+  * Add s2n-tls-tools with the s2nc and s2nd testing utilities and man pages.
+
+ -- Viktor Szépe <viktor@szepe.net>  Sun, 06 Dec 2026 23:00:00 +0000
+
 s2n-tls (1.7.15-1) trixie; urgency=medium
 
   * Package upstream release for Debian 13 (Trixie).

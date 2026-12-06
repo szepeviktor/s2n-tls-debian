@@ -1,0 +1,25 @@
+.TH S2NC 1 "December 2026" "s2n-tls" "User Commands"
+.SH NAME
+s2nc \- test TLS connections using an s2n client
+.SH SYNOPSIS
+.B s2nc
+.RI [ options ] " host " [ port ]
+.SH DESCRIPTION
+.B s2nc
+is the upstream s2n-tls client testing utility.
+It connects to a TLS server and reports connection details.
+It is intended for testing and is not intended for production use.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Display the complete list of supported options.
+.TP
+.BR \-c ", " \-\-ciphers " " policy
+Select an s2n-tls security policy. The default is default.
+.TP
+.BR \-f ", " \-\-ca\-file " " file
+Use the specified PEM trust store.
+.SH SEE ALSO
+.BR s2nd (1)
+.PP
+https://github.com/aws/s2n-tls
