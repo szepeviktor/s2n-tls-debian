@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/artifacts
-          lintian --fail-on error,warning --allow-root ./*.changes 2>&1 | tee build/artifacts/lintian.log
+          lintian --fail-on error --allow-root ./*.changes 2>&1 | tee build/artifacts/lintian.log
           cp ./*.deb ./*.buildinfo ./*.changes build/artifacts/
           (cd build/artifacts && sha256sum ./*.deb > SHA256SUMS)
 

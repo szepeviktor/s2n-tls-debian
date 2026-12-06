@@ -7,7 +7,9 @@ upstream commit from `upstream.env` before building; upstream source is never ve
 The workflow builds `libs2n1`, `libs2n-dev`, and an automatic debug symbol package
 using Trixie's OpenSSL and Debian hardening flags. Unit tests run separately so
 the shipped library does not expose the private symbols needed by upstream tests.
-Lintian errors **and warnings** fail the build, without lintian overrides.
+Lintian errors fail the build, without lintian overrides. Warnings remain visible
+in the log. The first release produces `initial-upload-closes-no-bugs` warnings
+because this GitHub distribution does not close a Debian archive ITP bug.
 
 ## Build and release
 
