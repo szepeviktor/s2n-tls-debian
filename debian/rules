@@ -15,7 +15,7 @@ override_dh_auto_build:
 	dh_auto_build
 	# Upstream defines the CLI targets only inside BUILD_TESTING. Link them
 	# statically to avoid exporting private symbols from the runtime library.
-	cmake -S . -B debian/tools-build -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	cmake -S . -B debian/tools-build -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DS2N_USE_CRYPTO_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
 	cmake --build debian/tools-build --target s2nc s2nd --parallel 2
 
 override_dh_auto_install:
