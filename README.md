@@ -1,0 +1,43 @@
+# s2n-tls Debian packages
+
+Debian 13 (Trixie) **amd64** packages for [aws/s2n-tls](https://github.com/aws/s2n-tls).
+This repository contains packaging only. GitHub Actions checks out the pinned
+upstream commit from `upstream.env` before building; upstream source is never vendored.
+
+The workflow builds `libs2n1`, `libs2n-dev`, and an automatic debug symbol package
+using Trixie's OpenSSL and Debian hardening flags. Unit tests run separately so
+the shipped library does not expose the private symbols needed by upstream tests.
+Lintian errors **and warnings** fail the build, without lintian overrides.
+
+## Build and release
+
+Push to `master`/`main`, open a pull request, or run the workflow manually to build
+and download the `s2n-tls-trixie-amd64` Actions artifact. All compilation and
+package validation happen on GitHub in a `debian:trixie` container.
+
+To publish a release, push a tag matching the Debian changelog version:
+
+```sh
+git tag v1.7.15-1
+git push origin v1.7.15-1
+```
+
+After tests, packaging and lintian pass, the workflow creates a GitHub Release
+and attaches the `.deb` files, build metadata, lintian log and SHA256 checksums.
+The repository must allow GitHub Actions to create releases with `GITHUB_TOKEN`.
+
+Install the runtime and development packages together on Trixie:
+
+```sh
+sudo apt install ./libs2n1_*_amd64.deb ./libs2n-dev_*_amd64.deb
+```
+
+## Update upstream
+
+Update the release version and full commit SHA in `upstream.env`, and add a
+matching entry to `debian/changelog`. Review upstream licensing, installed files
+and ABI changes when updating. If the library SONAME changes, update the runtime
+package name and development dependency. The workflow currently expects Debian
+revision `-1`; adjust its version check when making a packaging-only revision.
+
+Packaging is licensed under Apache-2.0; see `debian/copyright`.

@@ -1,0 +1,5 @@
+/build/
+/upstream/
+*.deb
+*.buildinfo
+*.changes

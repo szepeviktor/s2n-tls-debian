@@ -1,0 +1,32 @@
+Source: s2n-tls
+Section: libs
+Priority: optional
+Maintainer: Viktor Szépe <viktor@szepe.net>
+Build-Depends: debhelper-compat (= 13), cmake, libssl-dev
+Standards-Version: 4.7.2
+Homepage: https://github.com/aws/s2n-tls
+Rules-Requires-Root: no
+Vcs-Git: https://github.com/szepeviktor/s2n-tls-debian.git
+Vcs-Browser: https://github.com/szepeviktor/s2n-tls-debian
+
+Package: libs2n1
+Architecture: any
+Multi-Arch: same
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: TLS implementation from Amazon Web Services
+ s2n-tls is a C99 implementation of the TLS/SSL protocols designed to be
+ small and fast, with security as a priority.
+ .
+ This package contains the shared runtime library.
+
+Package: libs2n-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: libs2n1 (= ${binary:Version}), libssl-dev, ${misc:Depends}
+Description: development files for the s2n TLS implementation
+ s2n-tls is a C99 implementation of the TLS/SSL protocols designed to be
+ small and fast, with security as a priority.
+ .
+ This package contains the headers and CMake configuration for building
+ applications with s2n-tls.

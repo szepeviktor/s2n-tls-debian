@@ -1,0 +1,101 @@
+name: Debian Trixie packages
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y \
+            build-essential ca-certificates cmake debhelper git libssl-dev lintian
+
+      - uses: actions/checkout@v4
+
+      - name: Read pinned upstream release
+        id: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          source upstream.env
+          echo "version=$UPSTREAM_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
+          test "$(dpkg-parsechangelog -S Version)" = "$UPSTREAM_VERSION-1"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$(dpkg-parsechangelog -S Version)"
+          fi
+
+      - name: Check out upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: aws/s2n-tls
+          ref: ${{ steps.upstream.outputs.commit }}
+          path: upstream
+          persist-credentials: false
+
+      - name: Run upstream unit tests
+        run: |
+          cmake -S upstream -B build/tests \
+            -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build/tests --parallel 2
+          CTEST_PARALLEL_LEVEL=2 ctest --test-dir build/tests --output-on-failure
+
+      - name: Build Debian packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a debian upstream/debian
+          chmod +x upstream/debian/rules
+          cd upstream
+          dpkg-buildpackage --build=binary --no-sign
+
+      - name: Require lintian to pass
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/artifacts
+          lintian --fail-on error,warning --allow-root ./*.changes 2>&1 | tee build/artifacts/lintian.log
+          cp ./*.deb ./*.buildinfo ./*.changes build/artifacts/
+          sha256sum build/artifacts/*.deb > build/artifacts/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s2n-tls-trixie-amd64
+          path: build/artifacts/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: s2n-tls-trixie-amd64
+          path: artifacts
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
+              --notes 'Debian 13 (Trixie) amd64 packages. Built against Debian OpenSSL; lintian checks passed.'
+          fi
+          gh release upload "$RELEASE_TAG" artifacts/* --clobber
