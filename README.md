@@ -20,8 +20,8 @@ package validation happen on GitHub in a `debian:trixie` container.
 To publish a release, push a tag matching the Debian changelog version:
 
 ```sh
-git tag v1.7.15-2
-git push origin v1.7.15-2
+git tag v1.7.15-3
+git push origin v1.7.15-3
 ```
 
 After tests, packaging and lintian pass, the workflow creates a GitHub Release
