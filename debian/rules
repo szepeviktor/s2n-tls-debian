@@ -47,8 +47,9 @@ override_dh_installdocs:
 	for package in libs2n1 libs2n-dev s2n-tls-tools; do \
 		{ cat debian/copyright; \
 		  printf '\nFiles: aws-lc/*\nCopyright: Amazon.com, Inc. or its affiliates, and other contributors listed below\nLicense: AWS-LC-combined\n'; \
-		  sed -e 's/^$$/./' -e 's/^/ /' aws-lc/LICENSE; \
+		  awk -f debian/aws-lc-copyright.awk aws-lc/LICENSE | sed -e 's/^$$/./' -e 's/^/ /'; \
 		} > debian/$$package/usr/share/doc/$$package/copyright; \
+		install -m 644 aws-lc/LICENSE debian/$$package/usr/share/doc/$$package/AWS-LC-LICENSE; \
 		install -m 644 aws-lc/NOTICE debian/$$package/usr/share/doc/$$package/AWS-LC-NOTICE; \
 	done
 
