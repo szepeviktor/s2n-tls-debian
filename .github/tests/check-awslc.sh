@@ -12,7 +12,8 @@ for binary in /usr/bin/s2nc /usr/bin/s2nd "$library"; do
     fi
 done
 # Public AWS-LC/OpenSSL entry points must not leak from the runtime library.
-if nm -D --defined-only "$library" | grep -Eq ' (EVP_|OPENSSL_|RSA_|EC_KEY_|s2n\$)'; then
+nm -D --defined-only "$library" > build/exported-symbols.log
+if grep -Eq ' (EVP_|OPENSSL_|RSA_|EC_KEY_|s2n\$)' build/exported-symbols.log; then
     echo 'Unexpected public libcrypto symbols in libs2n' >&2
     exit 1
 fi
