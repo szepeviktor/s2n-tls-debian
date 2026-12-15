@@ -1,0 +1,20 @@
+Description: Do not require external libcrypto when AWS-LC is embedded
+ The exported s2n target has no external crypto dependency when interning.
+ Its CMake package must remain usable without system OpenSSL headers.
+Author: Viktor Szépe <viktor@szepe.net>
+Forwarded: no
+Last-Update: 2026-12-15
+
+--- a/cmake/s2n-config.cmake
++++ b/cmake/s2n-config.cmake
+@@ -6,7 +6,9 @@
+ endif()
+ 
+ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/modules")
+-find_dependency(crypto)
++if (NOT @S2N_INTERN_LIBCRYPTO@)
++    find_dependency(crypto)
++endif()
+ 
+ # Allow static or shared lib to be used.
+ # If both are installed, choose based on BUILD_SHARED_LIBS.

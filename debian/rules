@@ -2,11 +2,24 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
+# CI may reuse the AWS-LC installation it has already built and tested.
+AWS_LC_PREFIX ?= $(CURDIR)/debian/aws-lc-install
+S2N_CRYPTO_FLAGS = -DCMAKE_PREFIX_PATH=$(AWS_LC_PREFIX) -DS2N_INTERN_LIBCRYPTO=ON -DS2N_ENFORCE_PROPER_LIBCRYPTO_FEATURE_PROBE=ON
+
 %:
 	dh $@ --buildsystem=cmake
 
 override_dh_auto_configure:
-	dh_auto_configure -- -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	test -r aws-lc/LICENSE
+	if test ! -f $(AWS_LC_PREFIX)/lib/libcrypto.a; then \
+		cmake -S aws-lc -B debian/aws-lc-build -GNinja \
+			-DCMAKE_INSTALL_PREFIX=$(AWS_LC_PREFIX) -DCMAKE_INSTALL_LIBDIR=lib \
+			-DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+			-DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_LIBSSL=OFF -DBUILD_TOOL=OFF && \
+		cmake --build debian/aws-lc-build --parallel 2 && \
+		cmake --install debian/aws-lc-build; \
+	fi
+	dh_auto_configure -- -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo $(S2N_CRYPTO_FLAGS)
 
 override_dh_auto_test:
 	# Upstream unit tests run in a separate CI build; enabling them exports private symbols.
@@ -15,7 +28,7 @@ override_dh_auto_build:
 	dh_auto_build
 	# Upstream defines the CLI targets only inside BUILD_TESTING. Link them
 	# statically to avoid exporting private symbols from the runtime library.
-	cmake -S . -B debian/tools-build -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DS2N_USE_CRYPTO_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	cmake -S . -B debian/tools-build -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo $(S2N_CRYPTO_FLAGS)
 	cmake --build debian/tools-build --target s2nc s2nd --parallel 2
 
 override_dh_auto_install:
@@ -25,7 +38,19 @@ override_dh_auto_install:
 
 override_dh_auto_clean:
 	dh_auto_clean
-	rm -rf debian/tools-build
+	rm -rf debian/tools-build debian/aws-lc-build debian/aws-lc-install
+
+override_dh_installdocs:
+	dh_installdocs
+	# Keep AWS-LC's complete attribution and combined license texts with every
+	# binary package, including the development package's separate copyright.
+	for package in libs2n1 libs2n-dev s2n-tls-tools; do \
+		{ cat debian/copyright; \
+		  printf '\nFiles: aws-lc/*\nCopyright: Amazon.com, Inc. or its affiliates, and other contributors listed below\nLicense: AWS-LC-combined\n'; \
+		  sed -e 's/^$$/./' -e 's/^/ /' aws-lc/LICENSE; \
+		} > debian/$$package/usr/share/doc/$$package/copyright; \
+		install -m 644 aws-lc/NOTICE debian/$$package/usr/share/doc/$$package/AWS-LC-NOTICE; \
+	done
 
 override_dh_makeshlibs:
 	dh_makeshlibs -V

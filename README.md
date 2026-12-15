@@ -2,10 +2,11 @@
 
 Debian 13 (Trixie) **amd64** packages for [aws/s2n-tls](https://github.com/aws/s2n-tls).
 This repository contains packaging only. GitHub Actions checks out the pinned
-upstream commit from `upstream.env` before building; upstream source is never vendored.
+upstream commits from `upstream.env` before building; neither s2n-tls nor AWS-LC
+source is vendored in this repository.
 
 The workflow builds `libs2n1`, `libs2n-dev`, `s2n-tls-tools`, and debug symbol packages
-using Trixie's OpenSSL and Debian hardening flags. Unit tests run separately so
+with embedded **AWS-LC 5.17.0** and Debian hardening flags. Unit tests run separately so
 the shipped library does not expose the private symbols needed by upstream tests.
 Lintian errors fail the build, without lintian overrides. Warnings remain visible
 in the log. The first release produces `initial-upload-closes-no-bugs` warnings
@@ -20,8 +21,8 @@ package validation happen on GitHub in a `debian:trixie` container.
 To publish a release, push a tag matching the Debian changelog version:
 
 ```sh
-git tag v1.7.15-3
-git push origin v1.7.15-3
+git tag v1.7.15-4
+git push origin v1.7.15-4
 ```
 
 After tests, packaging and lintian pass, the workflow creates a GitHub Release
@@ -42,10 +43,26 @@ s2nc --help
 s2nd --help
 ```
 
-The tools statically link s2n-tls and dynamically link system OpenSSL. They are
-built separately because upstream's CLI targets require its test configuration.
-Update this tools package when updating s2n-tls. These are testing utilities;
-this OpenSSL build does not provide s2n-tls post-quantum support.
+The runtime library embeds AWS-LC with hidden crypto symbols. The tools statically
+link s2n-tls and AWS-LC, using upstream's symbol prefixing to isolate AWS-LC.
+No system OpenSSL libraries or headers are replaced or required by these packages.
+The tools are built separately because upstream's CLI targets require its test
+configuration. These are testing utilities.
+
+Post-quantum policies include `default_pq` and `cnsa_2`. The latter requires
+ML-KEM-1024, ML-DSA-87 certificates and TLS_AES_256_GCM_SHA384:
+
+```sh
+s2nc --ciphers cnsa_2 example.com 443
+```
+
+CI runs AWS-LC crypto tests, s2n-tls unit tests, an installed CMake consumer, and
+a localhost CNSA-policy handshake between the installed tools with certificate
+verification enabled. It also checks for external OpenSSL linkage and leaked
+crypto symbols. The release includes the handshake and linkage logs.
+
+This embeds the standard AWS-LC release, **not a FIPS-validated build**. Algorithm
+support does not establish full CNSA compliance or NSA/NIAP approval.
 
 ## Update upstream
 
@@ -54,5 +71,10 @@ matching entry to `debian/changelog`. Review upstream licensing, installed files
 and ABI changes when updating. If the library SONAME changes, update the runtime
 package name and development dependency. Increment the Debian revision for
 packaging-only changes.
+
+Update the AWS-LC version and SHA together in `upstream.env`. Because AWS-LC is
+embedded, AWS-LC security fixes require rebuilding and upgrading the s2n-tls
+packages; updating system OpenSSL does not update the embedded copies. Complete
+AWS-LC licensing and notices are included in each binary package.
 
 Packaging is licensed under Apache-2.0; see `debian/copyright`.

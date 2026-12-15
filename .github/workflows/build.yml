@@ -14,13 +14,15 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     container: debian:trixie
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      AWS_LC_PREFIX: ${{ github.workspace }}/build/aws-lc-install
     steps:
       - name: Install build dependencies
         run: |
           apt-get update
           apt-get install --no-install-recommends -y \
-            build-essential ca-certificates cmake debhelper git libssl-dev lintian
+            build-essential ca-certificates cmake debhelper git golang-go lintian ninja-build openssl perl
 
       - uses: actions/checkout@v4
 
@@ -32,6 +34,7 @@ jobs:
           source upstream.env
           echo "version=$UPSTREAM_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "aws_lc_commit=$AWS_LC_COMMIT" >> "$GITHUB_OUTPUT"
           PACKAGE_VERSION=$(dpkg-parsechangelog -S Version)
           test "${PACKAGE_VERSION%-*}" = "$UPSTREAM_VERSION"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -46,10 +49,34 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Check out AWS-LC source
+        uses: actions/checkout@v4
+        with:
+          repository: aws/aws-lc
+          ref: ${{ steps.upstream.outputs.aws_lc_commit }}
+          path: upstream/aws-lc
+          persist-credentials: false
+
+      - name: Build and test AWS-LC
+        run: |
+          export DEB_BUILD_MAINT_OPTIONS=hardening=+all
+          cmake -S upstream/aws-lc -B build/aws-lc -GNinja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_C_FLAGS="$(dpkg-buildflags --get CPPFLAGS) $(dpkg-buildflags --get CFLAGS)" \
+            -DCMAKE_CXX_FLAGS="$(dpkg-buildflags --get CPPFLAGS) $(dpkg-buildflags --get CXXFLAGS)" \
+            -DCMAKE_EXE_LINKER_FLAGS="$(dpkg-buildflags --get LDFLAGS)" \
+            -DCMAKE_INSTALL_PREFIX="$AWS_LC_PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=ON -DBUILD_LIBSSL=OFF -DBUILD_TOOL=OFF
+          cmake --build build/aws-lc --target crypto_test --parallel 2
+          build/aws-lc/crypto/crypto_test
+          cmake --install build/aws-lc
+
       - name: Run upstream unit tests
         run: |
           cmake -S upstream -B build/tests \
-            -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+            -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_PREFIX_PATH="$AWS_LC_PREFIX" -DS2N_INTERN_LIBCRYPTO=ON \
+            -DS2N_ENFORCE_PROPER_LIBCRYPTO_FEATURE_PROBE=ON
           cmake --build build/tests --parallel 2
           CTEST_PARALLEL_LEVEL=2 ctest --test-dir build/tests --output-on-failure
 
@@ -62,16 +89,17 @@ jobs:
           cd upstream
           dpkg-buildpackage --build=binary --no-sign
 
-      - name: Check installed CLI tools
+      - name: Check installed packages and post-quantum TLS
         shell: bash
         run: |
           set -euo pipefail
-          apt-get install -y ./s2n-tls-tools_*_amd64.deb
+          apt-get install -y ./libs2n1_*_amd64.deb ./libs2n-dev_*_amd64.deb ./s2n-tls-tools_*_amd64.deb
           # Upstream help may exit nonzero; require its usage text instead.
           s2nc --help > build/s2nc-help.log 2>&1 || true
           s2nd --help > build/s2nd-help.log 2>&1 || true
           grep -q 'usage: s2nc' build/s2nc-help.log
           grep -q 'usage: s2nd' build/s2nd-help.log
+          bash .github/tests/check-awslc.sh
 
       - name: Require lintian to pass
         shell: bash
@@ -81,6 +109,8 @@ jobs:
           lintian --fail-on error --allow-root ./*.changes 2>&1 | tee build/artifacts/lintian.log
           echo 'Lintian completed successfully (errors fail the build).' >> build/artifacts/lintian.log
           cp ./*.deb ./*.buildinfo ./*.changes build/artifacts/
+          cp build/pq-client.log build/pq-server.log build/linkage.log build/artifacts/
+          cp upstream.env build/artifacts/
           (cd build/artifacts && sha256sum ./*.deb > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
@@ -109,6 +139,6 @@ jobs:
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
-              --notes 'Debian 13 (Trixie) amd64 packages. Built against Debian OpenSSL; lintian checks passed.'
+              --notes 'Debian 13 (Trixie) amd64 packages with embedded AWS-LC. Post-quantum TLS tests and lintian checks passed. This is not a FIPS-validated build.'
           fi
           gh release upload "$RELEASE_TAG" artifacts/* --clobber

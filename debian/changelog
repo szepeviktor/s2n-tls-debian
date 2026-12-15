@@ -1,3 +1,12 @@
+s2n-tls (1.7.15-4) trixie; urgency=medium
+
+  * Embed AWS-LC 5.17.0 with isolated symbols in the runtime and CLI tools.
+  * Enable post-quantum key exchange and authentication.
+  * Remove the external OpenSSL development dependency.
+  * Include AWS-LC license texts and attribution in the binary packages.
+
+ -- Viktor Szépe <viktor@szepe.net>  Tue, 15 Dec 2026 12:00:00 +0000
+
 s2n-tls (1.7.15-3) trixie; urgency=medium
 
   * Ensure successful lintian logs can be uploaded to GitHub Releases.
